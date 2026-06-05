@@ -1,6 +1,6 @@
---- Drive.pm	2025-07-20 07:55:23.324703023 +0200
-+++ Drive.pm	2025-07-20 07:59:48.000527456 +0200
-@@ -264,6 +264,15 @@
+--- Drive.pm	2026-05-19 21:41:00.000000000 +0200
++++ Drive.pm	2026-06-04 22:47:38.217576106 +0200
+@@ -266,6 +266,15 @@
      },
  );
  
@@ -16,7 +16,15 @@
  my %product_fmt = (
      product => {
          type => 'string',
-@@ -491,7 +500,7 @@
+@@ -463,6 +472,7 @@
+ my $scsi_fmt = {
+     %drivedesc_base,
+     %iothread_fmt,
++    %iothread_vq_mapping_fmt,
+     %product_fmt,
+     %queues_fmt,
+     %readonly_fmt,
+@@ -493,7 +503,7 @@
  PVE::JSONSchema::register_standard_option("pve-qm-sata", $satadesc);
  
  my $virtio_fmt = {
@@ -25,7 +33,7 @@
  };
  my $virtiodesc = {
      optional => 1,
-@@ -591,6 +600,7 @@
+@@ -606,6 +616,7 @@
  my $alldrive_fmt = {
      %drivedesc_base,
      %iothread_fmt,

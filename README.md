@@ -1,7 +1,5 @@
 # iothread-vq-mapping
-This patch enables advanced iothread-vq-mapping for virtio-blk devices in Proxmox VE 9.0. 
-
-Iothread-vq-mapping was introduced in Qemu 9/10.
+This patch enables advanced iothread-vq-mapping for virtio-blk devices in Proxmox VE 9.2.
 
 Read more: https://blogs.oracle.com/linux/post/virtioblk-using-iothread-vq-mapping
 
@@ -13,35 +11,41 @@ git clone https://github.com/dominiaz/iothread-vq-mapping
 
 cd iothread-vq-mapping
 
-cp /usr/share/perl5/PVE/QemuServer/Drive.pm /usr/share/perl5/PVE/QemuServer/Drive.pm.backup
+cp /usr/share/perl5/PVE/QemuServer/Drive.pm       /usr/share/perl5/PVE/QemuServer/Drive.pm.backup
 
-cp /usr/share/perl5/PVE/QemuServer.pm /usr/share/perl5/PVE/QemuServer.pm.backup
+cp /usr/share/perl5/PVE/QemuServer/DriveDevice.pm /usr/share/perl5/PVE/QemuServer/DriveDevice.pm.backup
 
+cp /usr/share/perl5/PVE/QemuServer.pm             /usr/share/perl5/PVE/QemuServer.pm.backup
 
-PVE 9.0
-
-patch /usr/share/perl5/PVE/QemuServer/Drive.pm < drive-iothread-vq-pve9.0.patch
-
-patch /usr/share/perl5/PVE/QemuServer.pm < qemuserver-iothread-vq-pve9.0.patch
+cp /usr/share/pve-manager/js/pvemanagerlib.js     /usr/share/pve-manager/js/pvemanagerlib.js.backup
 
 
+PVE 9.2
 
-systemctl restart pvedaemon
 
-systemctl restart pveproxy
+apt install patch
+
+patch /usr/share/perl5/PVE/QemuServer/Drive.pm       < Drive-9.2.patch
+
+patch /usr/share/perl5/PVE/QemuServer/DriveDevice.pm < DriveDevice-9.2.patch
+
+patch /usr/share/perl5/PVE/QemuServer.pm             < QemuServer-9.2.patch
+
+patch /usr/share/pve-manager/js/pvemanagerlib.js     < pvemanagerlib-9.2.patch
+
+systemctl restart pvedaemon pveproxy
+
 
 Usage:
 
-Just add iothread_vq_mapping=X (X=2-16) to your drive configuration by editing vm guest configuration file (eg. file in /etc/pve/qemu-server/100.conf):
 
-virtio0: local-nvme:vm-100-disk-0,aio=native,cache=directsync,discard=on,iothread_vq_mapping=8,size=32G
+Just add VQ Mapping (2-16) to your drive configuration over Proxmox Web Interface
 
-Compatibility:
-
-1) RAW drive image only. QCOW2 is now unsupported by QEMU9.
-3) LVM/LVM-Thin for Thin-provisioning and Snapshot comptaibility.
+Compatibility: RAW/LVM drive image only. QCOW2/LVM-Thin is now unsupported by QEMU.
 
 Test results:
+
+fio --name=randread --rw=randread --bs=4k --size=1G --numjobs=32 --iodepth=32 --time_based --ioengine=libaio --direct=1 --group_reporting --runtime=60s --filename=/root/tmp.fio
 
 fio 4k randread with old official iothread=1: 200k IOPS on VM Guest.
 

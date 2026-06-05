@@ -1,0 +1,82 @@
+--- pvemanagerlib.js	2026-05-21 13:20:00.000000000 +0200
++++ pvemanagerlib.js	2026-06-04 18:43:20.984985637 +0200
+@@ -54383,7 +54383,11 @@
+         PVE.Utils.propertyStringSet(me.drive, values.noreplicate, 'replicate', 'no');
+         PVE.Utils.propertyStringSet(me.drive, values.discard, 'discard', 'on');
+         PVE.Utils.propertyStringSet(me.drive, values.ssd, 'ssd', 'on');
+-        PVE.Utils.propertyStringSet(me.drive, values.iothread, 'iothread', 'on');
++        let vqCb = me.down('[name=vq_mapping_enabled]');
++        let vqField = me.down('[name=iothread_vq_mapping]');
++        let vqCount = (vqCb && !vqCb.disabled && vqCb.getValue() && vqField) ? vqField.getValue() : undefined;
++        PVE.Utils.propertyStringSet(me.drive, vqCount ? undefined : values.iothread, 'iothread', 'on');
++        PVE.Utils.propertyStringSet(me.drive, vqCount || undefined, 'iothread_vq_mapping');
+         PVE.Utils.propertyStringSet(me.drive, values.readOnly, 'ro', 'on');
+         PVE.Utils.propertyStringSet(me.drive, values.cache, 'cache');
+         PVE.Utils.propertyStringSet(me.drive, values.aio, 'aio');
+@@ -54445,6 +54449,8 @@
+         values.discard = drive.discard === 'on';
+         values.ssd = PVE.Parser.parseBoolean(drive.ssd);
+         values.iothread = PVE.Parser.parseBoolean(drive.iothread);
++        values.vq_mapping_enabled = !!drive.iothread_vq_mapping;
++        values.iothread_vq_mapping = drive.iothread_vq_mapping ? parseInt(drive.iothread_vq_mapping, 10) : 4;
+         values.readOnly = PVE.Parser.parseBoolean(drive.ro);
+         values.aio = drive.aio || '__default__';
+ 
+@@ -54623,6 +54629,57 @@
+                         : {
+                               disabled: '{!isVirtIO && !isSCSI}',
+                           },
++                listeners: {
++                    change: function(cb, val) {
++                        let win = cb.up('window');
++                        let vqCb = win.down('[name=vq_mapping_enabled]');
++                        let countField = win.down('[name=iothread_vq_mapping]');
++                        if (vqCb) {
++                            vqCb.setDisabled(!!val);
++                            if (val && vqCb.getValue()) {
++                                vqCb.setValue(false);
++                                if (countField) countField.setDisabled(true);
++                            }
++                        }
++                    },
++                },
++            },
++            {
++                xtype: 'proxmoxcheckbox',
++                name: 'vq_mapping_enabled',
++                fieldLabel: 'VQ Mapping',
++                submitValue: false,
++                clearOnDisable: true,
++                bind: {
++                    disabled: '{!isVirtIO && !isSCSI}',
++                },
++                listeners: {
++                    change: function(cb, val) {
++                        let win = cb.up('window');
++                        let countField = win.down('[name=iothread_vq_mapping]');
++                        if (countField) {
++                            countField.setDisabled(!val);
++                            if (!val) countField.setValue(4);
++                        }
++                        let iothreadCb = win.down('[name=iothread]');
++                        if (iothreadCb) {
++                            iothreadCb.setDisabled(!!val);
++                            if (val && iothreadCb.getValue()) {
++                                iothreadCb.setValue(false);
++                            }
++                        }
++                    },
++                },
++            },
++            {
++                xtype: 'proxmoxintegerfield',
++                name: 'iothread_vq_mapping',
++                fieldLabel: 'VQ count',
++                minValue: 2,
++                maxValue: 16,
++                value: 4,
++                disabled: true,
++                allowBlank: false,
+             },
+         );
+ 

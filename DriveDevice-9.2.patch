@@ -1,0 +1,110 @@
+--- DriveDevice.pm	2026-05-19 21:41:00.000000000 +0200
++++ DriveDevice.pm	2026-06-04 23:05:25.687376226 +0200
+@@ -3,6 +3,7 @@
+ use strict;
+ use warnings;
+ 
++use JSON;
+ use URI::Escape;
+ 
+ use PVE::QemuServer::Drive qw (drive_is_cdrom);
+@@ -49,6 +50,21 @@
+     return ($maxdev, $controller, $controller_prefix);
+ }
+ 
++sub _generate_iothread_vq_mapping {
++    my ($vmid, $drive) = @_;
++    my ($use_iothread_vq_mapping, $use_iothread, @vq_map);
++
++    if ($drive->{iothread_vq_mapping}) {
++        $use_iothread_vq_mapping = 1;
++        @vq_map = map { { iothread => "iothread-${vmid}-$_" } }
++                  0 .. $drive->{iothread_vq_mapping} - 1;
++    } elsif ($drive->{iothread}) {
++        $use_iothread = 1;
++    }
++
++    return ($use_iothread_vq_mapping, $use_iothread, \@vq_map);
++}
++
+ sub print_drivedevice_full {
+     my ($storecfg, $conf, $vmid, $drive, $bridges, $arch, $machine_type) = @_;
+ 
+@@ -62,13 +78,46 @@
+     my $drive_id = PVE::QemuServer::Drive::get_drive_id($drive);
+     if ($drive->{interface} eq 'virtio') {
+         my $pciaddr = print_pci_addr("$drive_id", $bridges, $arch);
++
++        my ($use_iothread_vq_mapping, $use_iothread, $vq_map_ref) =
++            _generate_iothread_vq_mapping($vmid, $drive);
++
++        if ($use_iothread_vq_mapping) {
++            my ($bus, $addr) = ('', '');
++            if ($pciaddr =~ /^,bus=([^,]+),addr=(.+)$/) {
++                ($bus, $addr) = ($1, $2);
++            }
++
++            my $json = JSON->new->canonical(1);
++            my @fields = (
++                [ driver                => 'virtio-blk-pci'  ],
++                [ 'iothread-vq-mapping' => $vq_map_ref       ],
++                [ 'queue-size'          => 1024               ],
++                [ 'config-wce'          => JSON::false        ],
++                [ drive                 => "drive-$drive_id"  ],
++                [ id                    => $drive_id          ],
++                [ bus                   => $bus               ],
++                [ addr                  => $addr              ],
++                ($drive->{bootindex} ? [ bootindex => $drive->{bootindex} ] : ()),
++            );
++
++            my @parts;
++            for my $fld (@fields) {
++                my ($k, $v) = @$fld;
++                push @parts, $json->encode($k) . ':' . $json->encode($v);
++            }
++            return '{' . join(',', @parts) . '}';
++        }
++
+         $device = 'virtio-blk-pci';
+         # for the switch to -blockdev, there is no blockdev for 'none'
+         if (!min_version($machine_version, 10, 0) || $drive->{file} ne 'none') {
+             $device .= ",drive=drive-$drive_id";
+         }
+         $device .= ",id=${drive_id}${pciaddr}";
+-        $device .= ",iothread=iothread-$drive_id" if $drive->{iothread};
++        if ($use_iothread) {
++            $device .= ",iothread=iothread-$drive_id";
++        }
+     } elsif ($drive->{interface} eq 'scsi') {
+ 
+         my ($maxdev, $controller, $controller_prefix) =
+@@ -192,6 +241,29 @@
+         }
+     }
+ 
++    if ($drive->{interface} eq 'scsi'
++        && $drive->{iothread_vq_mapping}
++        && $conf->{scsihw}
++        && $conf->{scsihw} eq 'virtio-scsi-single')
++    {
++        my @parts = split(/,/, $device);
++        my $driver = shift @parts;
++        my $json = JSON->new->canonical(1);
++        my %int_props = map { $_ => 1 } qw(channel scsi-id lun rotation_rate bootindex);
++        my @fields = ([ driver => $driver ]);
++        for my $part (@parts) {
++            next unless $part =~ /^([^=]+)=(.*)$/;
++            my ($k, $v) = ($1, $2);
++            push @fields, [$k, $int_props{$k} ? int($v) : $v];
++        }
++        my @json_parts;
++        for my $fld (@fields) {
++            my ($k, $v) = @$fld;
++            push @json_parts, $json->encode($k) . ':' . $json->encode($v);
++        }
++        return '{' . join(',', @json_parts) . '}';
++    }
++
+     return $device;
+ }
+ 
