@@ -6,6 +6,7 @@ Read more: https://blogs.oracle.com/linux/post/virtioblk-using-iothread-vq-mappi
 
 Installation:
 
+To upgrade Proxmox VE 9.x to the exact ISO release version 9.2.2, which is compatible with my iothread-vq-mapping patches, you can use the following script: https://github.com/dominiaz/proxmox-upgrade-version-pinning
 
 git clone https://github.com/dominiaz/iothread-vq-mapping
 
